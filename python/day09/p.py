@@ -69,8 +69,6 @@ while candidates:
     if grid[curr_y][curr_x] != ".":
         continue
 
-    touching = []
-
     curr_possibilities = set(candidates_to_matching.keys())
     # right, left, down, up
     directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
@@ -78,14 +76,15 @@ while candidates:
         px = curr_x + dx
         py = curr_y + dy
         out_of_bounds = px < 0 or px > max_x or py < 0 or py > max_y
+        if out_of_bounds:
+            p_val = "#"
+        else:
+            p_val = grid[py][px]
+        if p_val == ".":
+            continue
+
         # right
         if (dx, dy) == (1, 0):
-            if out_of_bounds:
-                curr_possibilities = curr_possibilities.difference(set("-"))
-                curr_possibilities = curr_possibilities.difference(set("F"))
-                curr_possibilities = curr_possibilities.difference(set("L"))
-                continue
-            p_val = grid[py][px]
             if p_val in ["-", "7", "J"]:
                 curr_possibilities = curr_possibilities.difference(set("7"))
                 curr_possibilities = curr_possibilities.difference(set("J"))
@@ -97,12 +96,6 @@ while candidates:
 
         # left
         if (dx, dy) == (-1, 0):
-            if out_of_bounds:
-                curr_possibilities = curr_possibilities.difference(set("-"))
-                curr_possibilities = curr_possibilities.difference(set("7"))
-                curr_possibilities = curr_possibilities.difference(set("J"))
-                continue
-            p_val = grid[py][px]
             if p_val in ["-", "F", "L"]:
                 curr_possibilities = curr_possibilities.difference(set("F"))
                 curr_possibilities = curr_possibilities.difference(set("L"))
@@ -114,12 +107,6 @@ while candidates:
 
         # down
         if (dx, dy) == (0, 1):
-            if out_of_bounds:
-                curr_possibilities = curr_possibilities.difference(set("|"))
-                curr_possibilities = curr_possibilities.difference(set("F"))
-                curr_possibilities = curr_possibilities.difference(set("7"))
-                continue
-            p_val = grid[py][px]
             if p_val in ["|", "L", "J"]:
                 curr_possibilities = curr_possibilities.difference(set("L"))
                 curr_possibilities = curr_possibilities.difference(set("J"))
@@ -130,12 +117,6 @@ while candidates:
                 curr_possibilities = curr_possibilities.difference(set("F"))
         # up
         if (dx, dy) == (0, -1):
-            if out_of_bounds:
-                curr_possibilities = curr_possibilities.difference(set("|"))
-                curr_possibilities = curr_possibilities.difference(set("L"))
-                curr_possibilities = curr_possibilities.difference(set("J"))
-                continue
-            p_val = grid[py][px]
             if p_val in ["|", "F", "7"]:
                 curr_possibilities = curr_possibilities.difference(set("-"))
                 curr_possibilities = curr_possibilities.difference(set("F"))
@@ -167,6 +148,182 @@ for yi, line in enumerate(grid):
             continue
         ans += char_to_cost[char] * (1 + (yi) + (xi * 1000))
 print(ans)
+
+
+# part 2
+#
+
+g = defaultdict(str)
+grid = []
+max_x = 0
+max_y = 0
+playable_squares = 0
+for yi, line in enumerate(f):
+    max_y = max(max_y, yi)
+    line = line.strip()
+    l = []
+    for xi, char in enumerate(line):
+        l.append(char)
+        if char != "#":
+            playable_squares += 1
+        max_x = max(max_x, xi)
+        if char == ".":
+            continue
+        g[(xi, yi)] = char
+    grid.append(l)
+
+
+def options(curr_x, curr_y):
+    curr_possibilities = set(candidates_to_matching.keys())
+    # right, left, down, up
+    directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    for dx, dy in directions:
+        px = curr_x + dx
+        py = curr_y + dy
+        out_of_bounds = px < 0 or px > max_x or py < 0 or py > max_y
+        if out_of_bounds:
+            p_val = "#"
+        else:
+            p_val = grid[py][px]
+        if p_val == ".":
+            continue
+
+        # right
+        if (dx, dy) == (1, 0):
+            if p_val in ["-", "7", "J"]:
+                curr_possibilities = curr_possibilities.difference(set("7"))
+                curr_possibilities = curr_possibilities.difference(set("J"))
+                curr_possibilities = curr_possibilities.difference(set("|"))
+            if p_val in ["|", "F", "L", "#"]:
+                curr_possibilities = curr_possibilities.difference(set("-"))
+                curr_possibilities = curr_possibilities.difference(set("F"))
+                curr_possibilities = curr_possibilities.difference(set("L"))
+
+        # left
+        if (dx, dy) == (-1, 0):
+            if p_val in ["-", "F", "L"]:
+                curr_possibilities = curr_possibilities.difference(set("F"))
+                curr_possibilities = curr_possibilities.difference(set("L"))
+                curr_possibilities = curr_possibilities.difference(set("|"))
+            if p_val in ["|", "7", "J", "#"]:
+                curr_possibilities = curr_possibilities.difference(set("-"))
+                curr_possibilities = curr_possibilities.difference(set("7"))
+                curr_possibilities = curr_possibilities.difference(set("J"))
+
+        # down
+        if (dx, dy) == (0, 1):
+            if p_val in ["|", "L", "J"]:
+                curr_possibilities = curr_possibilities.difference(set("L"))
+                curr_possibilities = curr_possibilities.difference(set("J"))
+                curr_possibilities = curr_possibilities.difference(set("-"))
+            if p_val in ["-", "7", "F", "#"]:
+                curr_possibilities = curr_possibilities.difference(set("|"))
+                curr_possibilities = curr_possibilities.difference(set("7"))
+                curr_possibilities = curr_possibilities.difference(set("F"))
+        # up
+        if (dx, dy) == (0, -1):
+            if p_val in ["|", "F", "7"]:
+                curr_possibilities = curr_possibilities.difference(set("-"))
+                curr_possibilities = curr_possibilities.difference(set("F"))
+                curr_possibilities = curr_possibilities.difference(set("7"))
+            if p_val in ["-", "L", "J", "#"]:
+                curr_possibilities = curr_possibilities.difference(set("|"))
+                curr_possibilities = curr_possibilities.difference(set("L"))
+                curr_possibilities = curr_possibilities.difference(set("J"))
+    return curr_possibilities
+
+
+def loops_early(xi, yi):
+    dx, dy = candidates_to_matching[grid[yi][xi]][0]
+    seen = set()
+    seen.add((xi, yi))
+    q = deque([(xi, yi)])
+    while q:
+        curr_x, curr_y = q.popleft()
+        for dx, dy in candidates_to_matching[grid[curr_y][curr_x]]:
+            px = curr_x + dx
+            py = curr_y + dy
+            if grid[py][px] in (".", "#"):
+                return False
+            if (px, py) not in seen:
+                seen.add((px, py))
+                q.append((px, py))
+
+    return len(seen) < playable_squares
+
+
+def fill(candidates):
+    matched = []
+    directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    while candidates:
+        curr_x, curr_y = candidates.popleft()
+        # print(curr_x, curr_y)
+
+        if grid[curr_y][curr_x] != ".":
+            continue
+        curr_possibilities = options(curr_x, curr_y)
+
+        if len(curr_possibilities) == 0:
+            return False, matched
+        if len(curr_possibilities) == 1:
+            grid[curr_y][curr_x] = list(curr_possibilities)[0]
+            matched.append((curr_x, curr_y))
+            if loops_early(curr_x, curr_y):
+                return False, matched
+            for dx, dy in directions:
+                px = curr_x + dx
+                py = curr_y + dy
+                if 0 <= px <= max_x and 0 <= py <= max_y and grid[py][px] == ".":
+                    candidates.append((px, py))
+    return True, matched
+
+
+while True:
+    more = False
+    for yi in range(max_y + 1):
+        for xi in range(max_x + 1):
+            if grid[yi][xi] != ".":
+                continue
+            neis = []
+            for dx, dy in directions:
+                px = dx + xi
+                py = dy + yi
+                if 0 <= px <= max_x and 0 <= py <= max_y and grid[py][px] == ".":
+                    neis.append((px, py))
+            solid_option = None
+            to_match = True
+            for option in options(xi, yi):
+                grid[yi][xi] = option
+                if not loops_early(xi, yi):
+                    worked, matched = fill(deque(neis))
+                    for mx, my in matched:
+                        grid[my][mx] = "."
+                    grid[yi][xi] = "."
+                    if worked and solid_option is None:
+                        solid_option = option
+                    elif worked and solid_option is not None:
+                        to_match = False
+                        break
+
+            if to_match and solid_option is not None:
+                grid[yi][xi] = solid_option
+                fill(deque(neis))
+                more = True
+    if not more:
+        break
+
+
+print("pt 2")
+for line in grid:
+    print(line)
+ans = 0
+for yi, line in enumerate(grid):
+    for xi, char in enumerate(line):
+        if char not in char_to_cost:
+            continue
+        ans += char_to_cost[char] * (1 + (yi) + (xi * 1000))
+print(ans)
+exit()
 
 
 # part 2
